@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>8_Beispiel_XIV – Wurzeln einer komplexen Zahl</title>
+<script src="https://www.geogebra.org/apps/deployggb.js"></script>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 12px; background: #fafafa; color: #222; }
+  .bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; align-items: center; }
+  button { padding: 6px 10px; border: 1px solid #bbb; background: #fff; border-radius: 6px; cursor: pointer; }
+  button:hover { background: #eee; }
+  button.on { background: #e3e3e3; border-color: #888; }
+  .legend span { margin-right: 14px; white-space: nowrap; }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; margin-right: 4px; }
+  .hinweis { font-size: 0.85rem; color: #555; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <button id="bKreis" onclick="toggle('zeigeKreis')">Kreis</button>
+  <button id="bZ0" onclick="toggle('zeigeZ0')">z<sub>0</sub></button>
+  <button id="bZ1" onclick="toggle('zeigeZ1')">z<sub>1</sub></button>
+  <button id="bZ2" onclick="toggle('zeigeZ2')">z<sub>2</sub></button>
+  <button id="bZ3" onclick="toggle('zeigeZ3')">z<sub>3</sub></button>
+  <button id="bWinkel" onclick="toggle('zeigeWinkel')">Winkel</button>
+  <button onclick="alleAus()">Alles ausblenden</button>
+  <button onclick="view()">Standardansicht</button>
+  <button onclick="saveGgb()">Als .ggb speichern</button>
+</div>
+
+<div class="bar legend hinweis">
+  <span><i class="sw" style="background:#1565C0"></i><i>w</i> = 8 · e<sup><i>i</i>π/3</sup></span>
+  <span><i class="sw" style="background:#2E7D32"></i><i>z<sub>k</sub></i> = 2 · e<sup><i>i</i>(π/9 + 2<i>k</i>π/3)</sup> mit <i>z<sub>k</sub></i><sup>3</sup> = <i>w</i></span>
+</div>
+<div id="ggb"></div>
+
+<script>
+// Punkte heißen intern groß (W, Z_k), sonst legt GeoGebra Vektoren an; beschriftet sind sie mit w und z_k.
+// Wurzeln: z_k = 2·e^{i(π/9 + 2kπ/3)}, k = 0, 1, 2; z_3 fällt wieder auf z_0.
+const CMDS = [
+  "O = (0, 0)",
+  "W = (8; pi / 3)",
+  "c = Circle(O, 2)",
+  "B = (2; 10 pi / 9)",
+  "r = Segment(O, B)",
+  "Z_0 = (2; pi / 9)",
+  "Z_1 = (2; 7 pi / 9)",
+  "Z_2 = (2; 13 pi / 9)",
+  "Z_3 = (2; 19 pi / 9)",
+  "u_0 = Vector(O, Z_0)",
+  "u_1 = Vector(O, Z_1)",
+  "u_2 = Vector(O, Z_2)",
+  "u_3 = Vector(O, Z_3)",
+  "β = Angle(u_0, u_1)",
+  "γ = Angle(u_1, u_2)",
+  "α = Angle(u_2, u_0)",
+  "zeigeKreis = false",
+  "zeigeZ0 = false",
+  "zeigeZ1 = false",
+  "zeigeZ2 = false",
+  "zeigeZ3 = false",
+  "zeigeWinkel = false"
+];
+// Punkte: [Beschriftung (LaTeX), Farbe, Größe, Stil (0 = gefüllt, 2 = Ring)]
+const PTS = {
+  "W":   ["w",   "#1565C0", 5, 0],
+  "Z_0": ["z_0", "#2E7D32", 5, 0],
+  "Z_1": ["z_1", "#2E7D32", 5, 0],
+  "Z_2": ["z_2", "#2E7D32", 5, 0],
+  "Z_3": ["z_3 = z_0", "#1B5E20", 8, 2]
+};
+// Linien: [Farbe, Dicke, Linienstil]
+const STYLE = {
+  "c": ["#808080", 4, 15], "r": ["#808080", 4, 0],
+  "u_0": ["#2E7D32", 4, 0], "u_1": ["#2E7D32", 4, 0], "u_2": ["#2E7D32", 4, 0], "u_3": ["#1B5E20", 4, 0]
+};
+const ANGLES = { "β": "#F9A825", "γ": "#C2185B", "α": "#5C6BC0" };
+const HIDE = ["O", "B"];
+const COND = {
+  "zeigeKreis": ["c", "r"],
+  "zeigeZ0": ["Z_0", "u_0"],
+  "zeigeZ1": ["Z_1", "u_1"],
+  "zeigeZ2": ["Z_2", "u_2"],
+  "zeigeZ3": ["Z_3", "u_3"],
+  "zeigeWinkel": ["α", "β", "γ"]
+};
+const BTN = { "zeigeKreis": "bKreis", "zeigeZ0": "bZ0", "zeigeZ1": "bZ1", "zeigeZ2": "bZ2", "zeigeZ3": "bZ3", "zeigeWinkel": "bWinkel" };
+const BOX = [-3.5, -3, 9.5, 9];   // Standardansicht: xmin, ymin, xmax, ymax (wird auf gleiche Achsenteilung erweitert)
+const FILE = "8_Beispiel_XIV_Wurzeln_einer_komplexen_Zahl";
+
+function hex(h){ return [1,3,5].map(i => parseInt(h.substr(i,2),16)); }
+
+let api;
+
+function build(g) {
+  api = g;
+  CMDS.forEach(c => api.evalCommand(c));
+  for (const [n,[col,th,dash]] of Object.entries(STYLE)) {
+    api.setColor(n, ...hex(col));
+    api.setLineThickness(n, th);
+    api.setLineStyle(n, dash);
+    api.setLabelVisible(n, false);
+    api.setFixed(n, true, false);
+  }
+  api.setCaption("r", "$r^{1/n}$");
+  api.setLabelStyle("r", 3);
+  api.setLabelVisible("r", true);
+  for (const [n,[cap,col,size,style]] of Object.entries(PTS)) {
+    api.setColor(n, ...hex(col));
+    api.setPointSize(n, size);
+    api.setPointStyle(n, style);
+    api.setFixed(n, true, false);
+    api.setCaption(n, "$" + cap + "$");
+    api.setLabelStyle(n, 3);
+    api.setLabelVisible(n, true);
+  }
+  for (const [n, col] of Object.entries(ANGLES)) {
+    api.setColor(n, ...hex(col));
+    api.setFilling(n, 0.2);
+    api.setLabelStyle(n, 2);   // nur den Wert anzeigen
+    api.setLabelVisible(n, true);
+    api.setFixed(n, true, false);
+  }
+  HIDE.forEach(n => api.setVisible(n, false));
+  for (const [b, objs] of Object.entries(COND)) {
+    api.setVisible(b, false);
+    objs.forEach(n => api.evalCommand(`SetConditionToShowObject(${n}, ${b})`));
+  }
+  api.setGridVisible(true);
+  api.setAxesVisible(true, true);
+  // Größere Schrift für den Beamer, größere Winkelbögen (setXML setzt Listener zurück, daher vorher)
+  let xml = api.getXML();
+  xml = xml.replace(/<font\s+size="\d+"\s*\/>/, '<font size="24"/>').replace(/<arcSize val="\d+"\/>/g, '<arcSize val="42"/>');
+  api.setXML(xml);
+  Object.keys(COND).forEach(b => api.registerObjectUpdateListener(b, "update"));
+  view();
+  update();
+}
+
+function view(){
+  if (!api) return;
+  const el = document.getElementById("ggb").getBoundingClientRect();
+  const [x0, y0, x1, y1] = BOX;
+  const s = Math.min(el.width / (x1 - x0), el.height / (y1 - y0));   // Pixel je Einheit
+  const dx = (el.width / s - (x1 - x0)) / 2, dy = (el.height / s - (y1 - y0)) / 2;
+  api.setCoordSystem(x0 - dx, x1 + dx, y0 - dy, y1 + dy);
+}
+
+function toggle(n){ api.setValue(n, !api.getValue(n)); }
+
+function alleAus(){ Object.keys(COND).forEach(b => api.setValue(b, false)); }
+
+function update(){
+  for (const [b, id] of Object.entries(BTN)) document.getElementById(id).classList.toggle("on", !!api.getValue(b));
+  // z_3 liegt genau auf z_0: dann nur die Beschriftung „z_3 = z_0“ zeigen
+  api.setLabelVisible("Z_0", !api.getValue("zeigeZ3"));
+}
+
+function saveGgb(){
+  api.getBase64(b64 => {
+    const el = document.createElement("a");
+    el.href = "data:application/vnd.geogebra.file;base64," + b64;
+    el.download = FILE + ".ggb";
+    el.click();
+  });
+}
+
+new GGBApplet({
+  appName: "classic",
+  width: Math.max(500, window.innerWidth - 24),
+  height: Math.max(420, window.innerHeight - 110),
+  showToolBar: false,
+  showAlgebraInput: false,
+  showMenuBar: false,
+  showKeyboardOnFocus: false,
+  enableRightClick: true,
+  showResetIcon: true,
+  perspective: "G",
+  appletOnLoad: build
+}, true).inject("ggb");
+</script>
+</body>
+</html>
