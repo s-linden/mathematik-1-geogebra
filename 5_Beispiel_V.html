@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5_Beispiel_V – Schnittgerade zweier Ebenen</title>
+<script src="https://www.geogebra.org/apps/deployggb.js"></script>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 12px; background: #fafafa; color: #222; }
+  .bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; align-items: center; }
+  button { padding: 6px 10px; border: 1px solid #bbb; background: #fff; border-radius: 6px; cursor: pointer; }
+  button:hover { background: #eee; }
+  button.on { background: #e3e3e3; border-color: #888; }
+  .legend span { margin-right: 14px; white-space: nowrap; }
+  .sw { display: inline-block; width: 14px; height: 4px; vertical-align: middle; margin-right: 4px; }
+  .werte { font-variant-numeric: tabular-nums; }
+  .hinweis { font-size: 0.85rem; color: #555; }
+  .math { font-family: "Times New Roman", serif; font-style: italic; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <button id="bE1" onclick="toggle('zeigeE1')">Ebene E<sub>1</sub></button>
+  <button id="bE2" onclick="toggle('zeigeE2')">Ebene E<sub>2</sub></button>
+  <button id="bGs" onclick="toggle('zeigeGs')">Schnittgerade g<sub>s</sub></button>
+  <button onclick="view()">Standardansicht</button>
+  <button onclick="saveGgb()">Als .ggb speichern</button>
+</div>
+
+<div class="bar legend hinweis"><span><i class="sw" style="background:#1565C0;height:8px"></i><i>E</i><sub>1</sub>: 2<i>x</i> + 2<i>y</i> − 5<i>z</i> = −8</span> <span><i class="sw" style="background:#2E7D32;height:8px"></i><i>E</i><sub>2</sub>: <i>x</i> + 5<i>y</i> + 3<i>z</i> = 7</span> <span><i class="sw" style="background:#D32F2F;height:4px"></i><i>g</i><sub>s</sub>: (1, 0, 2) + <i>t</i>·(31, −11, 8)</span></div>
+<div id="ggb"></div>
+
+<script>
+const CMDS = [
+  "E1: 2x + 2y - 5z = -8",
+  "E2: x + 5y + 3z = 7",
+  "P = (1, 0, 2)",
+  "u = (31, -11, 8)",
+  "gs = Line(P, u)",
+  "t0 = Text(\"0\", (0, -0.3, -0.35))",
+  "zeigeE1 = false",
+  "zeigeE2 = false",
+  "zeigeGs = false"
+];
+const STYLE = {"gs": ["#D32F2F", 5, 0]};     // Linien: [Farbe, Dicke, Linienstil]
+const PTS = {};         // Punkte: [Beschriftung (LaTeX), Farbe]
+const PLANES = {"E1": ["E_1", "#1565C0"], "E2": ["E_2", "#2E7D32"]};   // Ebenen: [Beschriftung (LaTeX), Farbe]
+const HIDE = ["u", "P"];       // Hilfsobjekte
+const COND = {"zeigeE1": ["E1"], "zeigeE2": ["E2"], "zeigeGs": ["gs"]};       // Schalter -> Objekte
+const BTN = {"zeigeE1": "bE1", "zeigeE2": "bE2", "zeigeGs": "bGs"};         // Schalter -> Knopf
+const BOX = [-4, -4, -2, 4, 4, 5];         // Standardansicht
+const FILE = "5_Beispiel_V";
+
+function hex(h){ return [1,3,5].map(i => parseInt(h.substr(i,2),16)); }
+
+let api;
+
+function build(g) {
+  api = g;
+  CMDS.forEach(c => api.evalCommand(c));
+  for (const [n,[col,th,dash]] of Object.entries(STYLE)) {
+    api.setColor(n, ...hex(col));
+    api.setLineThickness(n, th);
+    api.setLineStyle(n, dash);
+    api.setLabelVisible(n, false);
+    api.setFixed(n, true, false);
+  }
+  for (const [n,[cap,col]] of Object.entries(PTS)) {
+    api.setColor(n, ...hex(col));
+    api.setPointSize(n, 5);
+    api.setFixed(n, true, false);
+    api.setCaption(n, "$" + cap + "$");
+    api.setLabelStyle(n, 3);
+    api.setLabelVisible(n, true);
+  }
+  for (const [n,[cap,col]] of Object.entries(PLANES)) {
+    api.setColor(n, ...hex(col));
+    api.setFilling(n, 0.25);
+    api.setFixed(n, true, false);
+    api.setCaption(n, "$" + cap + "$");
+    api.setLabelStyle(n, 3);
+    api.setLabelVisible(n, true);
+  }
+  // Beschriftung von Geraden/Vektoren, wo vorgesehen
+  for (const [n, cap] of Object.entries({"gs": "g_s"})) {
+    api.setCaption(n, "$" + cap + "$");
+    api.setLabelStyle(n, 3);
+    api.setLabelVisible(n, true);
+  }
+  HIDE.forEach(n => api.setVisible(n, false));
+  api.setFixed("t0", true, false);
+  for (const [b, objs] of Object.entries(COND)) {
+    api.setVisible(b, false);
+    objs.forEach(n => api.evalCommand(`SetConditionToShowObject(${n}, ${b})`));
+  }
+  setupAxes();
+  // Listener erst nach setXML registrieren (setXML setzt sie zurück)
+  Object.keys(COND).forEach(b => api.registerObjectUpdateListener(b, "update"));
+  view();
+  update();
+  if (typeof afterBuild === "function") afterBuild();
+}
+
+// Achsen heißen 1, 2, 3 und sind schwarz; ohne Grundebene und Gitter, mit Zahlen
+function setupAxes(){
+  let xml = api.getXML();
+  xml = xml.replace(/(<euclidianView3D>[\s\S]*?<\/euclidianView3D>)/, ev => ev
+    .replace(/(<axis id="0"[^>]*label=")[^"]*/, "$11")
+    .replace(/(<axis id="1"[^>]*label=")[^"]*/, "$12")
+    .replace(/(<axis id="2"[^>]*label=")[^"]*/, "$13")
+    .replace(/<plate val="true"\/>/, '<plate val="false"/>')
+    .replace(/<grid val="true"\/>/, '<grid val="false"/>')
+    .replace(/<axesColored[^>]*\/>/, "")
+    .replace(/(<evSettings[^>]*\/>)/, '$1\n\t<axesColored val="false"/>'));
+  api.setXML(xml);
+  api.setPerspective("T");
+}
+
+// 1 zum Betrachter (nach links unten), 2 nach rechts, 3 nach oben
+function view(){
+  if (!api) return;
+  api.evalCommand("ZoomIn(" + BOX.join(", ") + ")");
+  api.evalCommand("SetViewDirection(Vector((-1, -0.45, -0.35)))");
+}
+
+function toggle(n){ api.setValue(n, !api.getValue(n)); }
+
+function update(){
+  for (const [b, id] of Object.entries(BTN)) document.getElementById(id).classList.toggle("on", !!api.getValue(b));
+  if (typeof afterUpdate === "function") afterUpdate();
+}
+
+function saveGgb(){
+  api.getBase64(b64 => {
+    const el = document.createElement("a");
+    el.href = "data:application/vnd.geogebra.file;base64," + b64;
+    el.download = FILE + ".ggb";
+    el.click();
+  });
+}
+
+new GGBApplet({
+  appName: "3d",
+  width: Math.max(500, window.innerWidth - 24),
+  height: Math.max(420, window.innerHeight - 130),
+  showToolBar: false,
+  showAlgebraInput: false,
+  showMenuBar: false,
+  showKeyboardOnFocus: false,
+  enableRightClick: true,
+  showResetIcon: true,
+  perspective: "T",
+  appletOnLoad: build
+}, true).inject("ggb");
+</script>
+</body>
+</html>

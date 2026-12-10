@@ -6,7 +6,9 @@ GeoGebra-Seiten zur Vorlesung Mathematik 1 an der UAS Frankfurt.
 
 | Seite | Inhalt |
 | --- | --- |
-| `8_Beispiel_XIV_Wurzeln_einer_komplexen_Zahl.html` | w = 8·e^{iπ/3} und die Wurzeln z₀ bis z₃ von z³ = w; Kreis, Wurzeln und Winkel einzeln einblendbar |
+| `Einheitskreis_Schraubenlinie.html` | Kapitel 2: Einheitskreis und Bogenmaß, Schraubenlinie |
+| `5_Beispiel_I.html` … `5_Beispiel_VII.html` | Kapitel 5: Geraden und Ebenen im Raum (Beispiele I–V und VII) |
+| `8_Beispiel_XIV_Wurzeln_einer_komplexen_Zahl.html` | Kapitel 8: w = 8·e^{iπ/3} und die Wurzeln z₀ bis z₃ von z³ = w; Kreis, Wurzeln und Winkel einzeln einblendbar |
 
 Die Seiten laden GeoGebra von `https://www.geogebra.org/apps/deployggb.js` und brauchen daher Internet.
 Die Arbeitskopie jeder Seite liegt im jeweiligen Kapitelordner der Vorlesung. Nach Änderungen dort die Datei hierher kopieren und pushen.
