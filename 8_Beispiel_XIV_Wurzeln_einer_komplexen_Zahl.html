@@ -42,8 +42,9 @@ const CMDS = [
   "O = (0, 0)",
   "W = (8; pi / 3)",
   "c = Circle(O, 2)",
-  "B = (2; 10 pi / 9)",
+  "B = (2; -pi / 4)",
   "r = Segment(O, B)",
+  "rText = Text(\"\\Large r^{1/n}\", (1.2, -0.2), false, true)",
   "Z_0 = (2; pi / 9)",
   "Z_1 = (2; 7 pi / 9)",
   "Z_2 = (2; 13 pi / 9)",
@@ -78,7 +79,7 @@ const STYLE = {
 const ANGLES = { "β": "#F9A825", "γ": "#C2185B", "α": "#5C6BC0" };
 const HIDE = ["O", "B"];
 const COND = {
-  "zeigeKreis": ["c", "r"],
+  "zeigeKreis": ["c", "r", "rText"],
   "zeigeZ0": ["Z_0", "u_0"],
   "zeigeZ1": ["Z_1", "u_1"],
   "zeigeZ2": ["Z_2", "u_2"],
@@ -103,9 +104,9 @@ function build(g) {
     api.setLabelVisible(n, false);
     api.setFixed(n, true, false);
   }
-  api.setCaption("r", "$r^{1/n}$");
-  api.setLabelStyle("r", 3);
-  api.setLabelVisible("r", true);
+  // Radius im 4. Quadranten; Beschriftung als LaTeX-Text rechts oberhalb der Strecke
+  api.setColor("rText", ...hex("#606060"));
+  api.setFixed("rText", true, false);
   for (const [n,[cap,col,size,style]] of Object.entries(PTS)) {
     api.setColor(n, ...hex(col));
     api.setPointSize(n, size);
