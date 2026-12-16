@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>9_Beispiel_IX - Kondensatorentladung</title>
+<script src="https://www.geogebra.org/apps/deployggb.js"></script>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 12px; background: #fafafa; color: #222; }
+  .bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; align-items: center; }
+  button { padding: 6px 10px; border: 1px solid #bbb; background: #fff; border-radius: 6px; cursor: pointer; }
+  button:hover { background: #eee; }
+  button:disabled { color: #aaa; cursor: default; background: #f4f4f4; }
+  .legend { column-gap: 28px; font-size: 1.15rem; min-height: 1.9rem; }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; margin-right: 4px; }
+  #wert { color: #C62828; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <button id="bWeiter" onclick="setN(getN() + 1)">Nächster Wert</button>
+  <button id="bZurueck" onclick="setN(getN() - 1)">Letzten Wert entfernen</button>
+  <button id="bAlle" onclick="setN(NMAX)">Alle Werte</button>
+  <button id="bStart" onclick="setN(0)">Von vorn</button>
+  <button onclick="view()">Standardansicht</button>
+  <button onclick="saveGgb()">Als .ggb speichern</button>
+</div>
+
+<div class="bar legend">
+  <span><i class="sw" style="background:#006400"></i><i>U<sub>k</sub></i> = <i>U</i><sub>0</sub> · e<sup>−<i>k</i></sup> mit <i>U</i><sub>0</sub> = 10 &nbsp;(<i>R</i> = <i>C</i> = 1)</span>
+  <span id="wert" aria-live="polite"></span>
+</div>
+<div id="ggb"></div>
+
+<script>
+// Folge U_k = 10·e^{-k}; der Schieberegler n legt fest, bis zu welchem k die Folgenglieder gezeigt werden.
+const NMAX = 20;
+const CMDS = [
+  `n = Slider(0, ${NMAX}, 1)`,
+  "n = 0",
+  "U_0 = 10",
+  "FolgeU = Sequence((k, U_0 exp(-k)), k, 0, n)",
+  "P = (n, U_0 exp(-n))"          // zuletzt hinzugekommenes Folgenglied, rot hervorgehoben
+];
+const BOX = [-1.5, -1.6, 20.8, 12.4];   // Standardansicht: xmin, ymin, xmax, ymax (wird auf gleiche Achsenteilung erweitert)
+const FILE = "9_Beispiel_IX_Kondensatorentladung";
+
+function hex(h){ return [1,3,5].map(i => parseInt(h.substr(i,2),16)); }
+
+let api;
+
+function build(g) {
+  api = g;
+  CMDS.forEach(c => api.evalCommand(c));
+  api.setVisible("U_0", false);
+  api.setColor("FolgeU", ...hex("#006400"));
+  api.setPointSize("FolgeU", 5);
+  api.setLabelVisible("FolgeU", false);
+  api.setColor("P", ...hex("#C62828"));
+  api.setPointSize("P", 6);
+  api.setLabelStyle("P", 3);
+  api.setLabelVisible("P", true);
+  api.setFixed("P", true, false);
+  api.setVisible("n", true);
+  api.setCaption("n", "n = %v");
+  api.setLabelStyle("n", 3);
+  api.setLabelVisible("n", true);
+  api.setGridVisible(true);
+  api.setAxesVisible(true, true);
+  api.setAxisLabels(1, "k", "U_{k}", "");
+  api.setAxisSteps(1, 1, 1, 1);
+  // Größere Schrift für den Beamer, Schieberegler oben rechts (setXML setzt Listener zurück, daher vorher)
+  const breite = document.getElementById("ggb").getBoundingClientRect().width;
+  let xml = api.getXML();
+  xml = xml.replace(/<font\s+size="\d+"\s*\/>/, '<font size="24"/>')
+           .replace(/<slider [^>]*\/>/, `<slider min="0" max="${NMAX}" absoluteScreenLocation="true" width="260" x="${Math.max(120, breite - 330)}" y="60" fixed="true" horizontal="true" showAlgebra="true"/>`);
+  api.setXML(xml);
+  api.registerObjectUpdateListener("n", "update");
+  view();
+  update();
+}
+
+function view(){
+  if (!api) return;
+  const el = document.getElementById("ggb").getBoundingClientRect();
+  const [x0, y0, x1, y1] = BOX;
+  const s = Math.min(el.width / (x1 - x0), el.height / (y1 - y0));   // Pixel je Einheit
+  const dx = (el.width / s - (x1 - x0)) / 2, dy = (el.height / s - (y1 - y0)) / 2;
+  api.setCoordSystem(x0 - dx, x1 + dx, y0 - dy, y1 + dy);
+}
+
+function getN(){ return Math.round(api.getValue("n")); }
+function setN(n){ if (api) api.setValue("n", Math.min(NMAX, Math.max(0, n))); }
+
+// 0,498 bzw. 4,54 · 10⁻⁴: immer drei gültige Ziffern, damit man sieht, dass die Werte nie genau 0 werden
+function zahl(u){
+  if (u >= 0.001) return u.toPrecision(3).replace(".", ",");
+  const [m, e] = u.toExponential(2).split("e");
+  return m.replace(".", ",") + " · 10<sup>" + e.replace("-", "−") + "</sup>";
+}
+
+function update(){
+  const n = getN();
+  api.setCaption("P", `$U_{${n}}$`);
+  document.getElementById("wert").innerHTML = n === 0
+    ? "<i>U</i><sub>0</sub> = 10"
+    : `<i>U</i><sub>${n}</sub> = 10 · e<sup>−${n}</sup> ≈ ${zahl(10 * Math.exp(-n))}`;
+  document.getElementById("bWeiter").disabled = document.getElementById("bAlle").disabled = n >= NMAX;
+  document.getElementById("bZurueck").disabled = document.getElementById("bStart").disabled = n <= 0;
+}
+
+function saveGgb(){
+  api.getBase64(b64 => {
+    const el = document.createElement("a");
+    el.href = "data:application/vnd.geogebra.file;base64," + b64;
+    el.download = FILE + ".ggb";
+    el.click();
+  });
+}
+
+new GGBApplet({
+  appName: "classic",
+  width: Math.max(500, window.innerWidth - 24),
+  height: Math.max(420, window.innerHeight - 110),
+  showToolBar: false,
+  showAlgebraInput: false,
+  showMenuBar: false,
+  showKeyboardOnFocus: false,
+  enableRightClick: true,
+  showResetIcon: false,
+  perspective: "G",
+  appletOnLoad: build
+}, true).inject("ggb");
+</script>
+</body>
+</html>
