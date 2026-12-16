@@ -34,7 +34,7 @@
 
 <script>
 // Folge U_k = 10·e^{-k}; der Schieberegler n legt fest, bis zu welchem k die Folgenglieder gezeigt werden.
-const NMAX = 20;
+const NMAX = 30;
 const CMDS = [
   `n = Slider(0, ${NMAX}, 1)`,
   "n = 0",
@@ -42,7 +42,7 @@ const CMDS = [
   "FolgeU = Sequence((k, U_0 exp(-k)), k, 0, n)",
   "P = (n, U_0 exp(-n))"          // zuletzt hinzugekommenes Folgenglied, rot hervorgehoben
 ];
-const BOX = [-1.5, -1.6, 20.8, 12.4];   // Standardansicht: xmin, ymin, xmax, ymax (wird auf gleiche Achsenteilung erweitert)
+const BOX = [-1.5, -1.6, 31.8, 12.4];   // Standardansicht: xmin, ymin, xmax, ymax (wird auf gleiche Achsenteilung erweitert)
 const FILE = "9_Beispiel_IX_Kondensatorentladung";
 
 function hex(h){ return [1,3,5].map(i => parseInt(h.substr(i,2),16)); }
